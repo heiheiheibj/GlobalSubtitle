@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using GlobalSubtitle.App.UI;
 using GlobalSubtitle.Core.Configuration;
 using GlobalSubtitle.Core.Logging;
@@ -205,7 +206,8 @@ public sealed class TrayAppContext : IDisposable
             }
             else
             {
-                await EnsureTranslationReadyAsync().ConfigureAwait(false);
+                if (!await EnsureTranslationReadyAsync().ConfigureAwait(false))
+                    return; // 环境未就绪：已交给环境助手处理（助手修好后会拉起主程序）
                 await _coordinator.StartCaptureAsync().ConfigureAwait(false);
                 _uiContextPost(() => _overlay.ShowStatusToast("字幕已开始（语言：" +
                     GlobalSubtitleOptions.GetLanguageDisplayName(_options.Speech.Language) + "）"));
@@ -224,72 +226,63 @@ public sealed class TrayAppContext : IDisposable
     }
 
     /// <summary>
-    /// 启动字幕前的一站式检查与弹框交互：
-    /// - 未安装 Ollama → 询问是否打开下载页（打开后字幕仍启动，以原文显示）
-    /// - 已安装未运行 → 询问是否自动启动
-    /// - 运行但模型缺失 → 询问是否打开模型库页（下载后 ollama pull 或点网页内 copy 命令）
+    /// 轻量兜底检查：环境安装/启动已完全交给 GlobalSubtitle.Setup.exe（环境助手）。
+    /// 这里只做一次快速判定；没就绪就自动拉起环境助手并退出主程序，
+    /// 助手修好后会再拉起主程序（直接双击主程序的老用户也不会卡住）。
+    /// 返回 false 表示本次启动已放弃、由助手接管。
     /// </summary>
-    private async Task EnsureTranslationReadyAsync()
+    private async Task<bool> EnsureTranslationReadyAsync()
     {
-        var endpoint = _options.Translation.Endpoint;
-        var model = _options.Translation.Model;
-
         OllamaCheckResult check;
         try
         {
-            check = await OllamaLauncher.CheckAsync(endpoint, model).ConfigureAwait(false);
+            check = await OllamaLauncher.CheckAsync(
+                _options.Translation.Endpoint, _options.Translation.Model).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
             AppLog.Warn($"[Tray] Ollama 检查失败：{ex.Message}");
-            return; // 检查异常不阻塞启动，AppCoordinator 后台兜底
+            return true; // 检查异常不阻塞启动（网络抖动等），翻译失败会有明确提示
         }
-
-        switch (check.Status)
+        if (check.Status == OllamaCheckStatus.Ready)
         {
-            case OllamaCheckStatus.Ready:
-                AppLog.Info($"[Tray] {check.Detail}");
-                return;
-
-            case OllamaCheckStatus.NotInstalled:
-                if (MessageBox.Show(
-                        $"未检测到 Ollama（本地翻译引擎）。\n\n" +
-                        $"翻译字幕需要它。是否打开下载页面？\n" +
-                        $"（打开后字幕仍会启动，外语内容先显示原文）",
-                        "GlobalSubtitle - Ollama 未安装",
-                        MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
-                {
-                    OllamaLauncher.OpenDownloadPage(OllamaLauncher.OllamaDownloadUrl);
-                }
-                return;
-
-            case OllamaCheckStatus.NotRunning:
-                if (MessageBox.Show(
-                        "Ollama 已安装但未运行。\n\n是否自动启动？",
-                        "GlobalSubtitle - 启动 Ollama",
-                        MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
-                {
-                    var ok = await OllamaLauncher.EnsureRunningAsync(
-                        endpoint, Math.Max(_options.Translation.TimeoutSeconds, 15)).ConfigureAwait(false);
-                    if (!ok)
-                        _uiContextPost(() => MessageBox.Show(
-                            "自动启动 Ollama 失败，请手动运行 Ollama 后重试。",
-                            "GlobalSubtitle", MessageBoxButtons.OK, MessageBoxIcon.Warning));
-                }
-                return;
-
-            case OllamaCheckStatus.ModelMissing:
-                if (MessageBox.Show(
-                        $"Ollama 已运行，但翻译模型「{model}」未安装。\n\n" +
-                        $"是否打开模型下载页？或手动执行：\n  ollama pull {model}\n\n" +
-                        $"（打开后字幕仍会启动，外语内容先显示原文）",
-                        "GlobalSubtitle - 翻译模型未安装",
-                        MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
-                {
-                    OllamaLauncher.OpenDownloadPage(OllamaLauncher.OllamaLibraryUrlPrefix + model.Split(':')[0]);
-                }
-                return;
+            AppLog.Info($"[Tray] {check.Detail}");
+            return true;
         }
+
+        AppLog.Warn($"[Tray] 翻译环境未就绪：{check.Detail}");
+        var setupExe = Path.Combine(AppContext.BaseDirectory, "GlobalSubtitle.Setup.exe");
+        if (File.Exists(setupExe))
+        {
+            _uiContextPost(() => _notifyIcon.ShowBalloonTip(4000, "GlobalSubtitle",
+                $"环境未就绪（{check.Detail}），正在打开环境助手自动修复…", ToolTipIcon.Info));
+            try
+            {
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = setupExe,
+                    WorkingDirectory = AppContext.BaseDirectory,
+                    UseShellExecute = true
+                });
+                AppLog.Info("[Tray] 已拉起环境助手，主程序退出等待助手接管");
+            }
+            catch (Exception ex)
+            {
+                AppLog.Warn($"[Tray] 拉起环境助手失败：{ex.Message}");
+            }
+            // 退出主程序：避免与环境助手修好后拉起的新实例并存
+            _uiContextPost(() =>
+            {
+                _notifyIcon.Visible = false;
+                Application.Exit();
+            });
+            return false;
+        }
+
+        // 没带助手 EXE（例如仅从源码调试）：提示后仍以原文模式启动字幕
+        _uiContextPost(() => _notifyIcon.ShowBalloonTip(4000, "GlobalSubtitle",
+            $"环境未就绪：{check.Detail}。请把 GlobalSubtitle.Setup.exe 放在本程序同目录后运行。", ToolTipIcon.Warning));
+        return true;
     }
 
     private async Task SwitchLanguageAsync(string code)

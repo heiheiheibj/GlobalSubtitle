@@ -4,7 +4,7 @@
 
 ## 一键环境助手（推荐小白用户）
 
-双击 `GlobalSubtitle.Setup.exe`，它会自动完成全部环境准备，无需手动安装 Ollama 或拉模型：
+日常使用统一双击 `GlobalSubtitle.Setup.exe`（与 `GlobalSubtitle.App.exe` 放同一目录），它检测完环境后会自动拉起字幕主程序；主程序本身只做一次轻量兜底检查，发现环境未就绪会自动转给助手并退出，不再弹窗问用户怎么装。助手会自动完成全部环境准备，无需手动安装 Ollama 或拉模型：
 
 1. 检测显卡：有 NVIDIA(CUDA) / AMD 时提示可直接 GPU 加速；只有 CPU 时先明确告知“会明显变慢”，由用户决定是否继续
 2. 查找 Ollama：PATH、常见安装路径、以及程序目录里的 `ollama-portable/`（便携版）
