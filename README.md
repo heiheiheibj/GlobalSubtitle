@@ -2,6 +2,18 @@
 
 捕获 Windows 默认播放设备的系统混音（WASAPI Endpoint Loopback），Whisper 本地识别，Ollama 本地翻译，独立置顶字幕条实时显示中文字幕。**独立项目，不依赖也不修改 `d:/iptv`。**
 
+## 自动更新
+
+主程序托盘右键菜单有“版本 vX.Y.Z”和“检查更新...”，启动 8 秒后也会静默检查一次；环境助手窗口底部也有“检查更新...”。机制照搬 IPTV 项目：读取 GitHub Releases 最新版 → 版本比较 → **仅自动下载带有效 SHA-256 的 HTTPS 补丁** → 哈希校验 → 启动 PowerShell 替换脚本（等待两个进程退出 → 覆盖文件 → 启动助手 → 助手再拉起主程序）。补丁**同时更新主程序和环境助手**，跳过版本会记住。
+
+发布新版本：
+
+```
+powershell -File scripts/publish-patch.ps1
+```
+
+生成 `publish/GlobalSubtitle-patch-<版本>.zip`（只含两个小 EXE 与独立依赖，不含模型）。在 GitHub 创建一个 tag 为 `v<版本>` 的 Release 并上传该 zip；GitHub 自动提供 asset 的 `sha256:` digest，客户端据此校验。没有任何 Release 时检查更新只写日志，不打扰用户；API 被限流时降级只提示不自动安装。
+
 ## 安装包（给小白用户）
 
 运行 `powershell -File scripts/build-installer.ps1` 生成完整安装包：`publish/GlobalSubtitle-安装包/`（约 924 MB，含两个 Whisper 模型）。目录结构：

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using GlobalSubtitle.Core.Update;
 
 namespace GlobalSubtitle.Setup;
 
@@ -7,7 +8,8 @@ public sealed class SetupForm : Form
     private readonly Label _status = new() { Dock = DockStyle.Top, Height = 54, Font = new Font("Microsoft YaHei", 12, FontStyle.Bold), Padding = new Padding(14, 12, 14, 4) };
     private readonly ProgressBar _bar = new() { Dock = DockStyle.Top, Height = 22, Style = ProgressBarStyle.Continuous };
     private readonly TextBox _log = new() { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, BackColor = Color.White, Font = new Font("Consolas", 10) };
-    private readonly Button _retry = new() { Dock = DockStyle.Bottom, Height = 40, Text = "重新开始检测 / 重试", Enabled = false };
+    private readonly Button _retry = new() { Width = 180, Height = 40, Text = "重新开始检测 / 重试", Enabled = false };
+    private readonly Button _update = new() { Width = 120, Height = 40, Text = "检查更新..." };
     private readonly IProgress<InstallProgress> _progress;
     private CancellationTokenSource? _cts;
     private volatile bool _running;
@@ -16,17 +18,26 @@ public sealed class SetupForm : Form
 
     public SetupForm()
     {
-        Text = "GlobalSubtitle 环境助手（一键安装 Ollama 与翻译模型）";
+        Text = $"GlobalSubtitle 环境助手 v{UpdateService.FormatVersion(UpdateService.CurrentVersion())}（一键安装 Ollama 与翻译模型）";
         StartPosition = FormStartPosition.CenterScreen;
         Size = new Size(780, 520);
         MinimumSize = new Size(600, 400);
         BackColor = Color.FromArgb(245, 245, 245);
 
+        var footer = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Bottom, Height = 48, FlowDirection = FlowDirection.RightToLeft,
+            Padding = new Padding(0, 4, 12, 0)
+        };
+        footer.Controls.Add(_retry);
+        footer.Controls.Add(_update);
+
         Controls.Add(_log);
         Controls.Add(_bar);
         Controls.Add(_status);
-        Controls.Add(_retry);
+        Controls.Add(footer);
         _retry.Click += (_, _) => _ = RunAsync();
+        _update.Click += async (_, _) => await CheckUpdatesAsync();
 
         _progress = new Progress<InstallProgress>(p =>
         {
@@ -182,6 +193,27 @@ public sealed class SetupForm : Form
             timer.Start();
         });
         await Task.CompletedTask;
+    }
+
+    private async Task CheckUpdatesAsync()
+    {
+        _status.Text = "正在检查更新…";
+        try
+        {
+            var result = await UpdateService.CheckAsync().ConfigureAwait(false);
+            if (result.Error is not null)
+                _status.Text = "检查更新失败：" + result.Error;
+            else if (!result.HasUpdate)
+                _status.Text = $"当前已是最新版本 v{UpdateService.FormatVersion(result.CurrentVersion)}";
+            else if (UpdateDialog.IsVersionSkipped(result.LatestVersion))
+                _status.Text = $"已跳过版本 v{UpdateService.FormatVersion(result.LatestVersion)}";
+            else
+                BeginInvoke(() => UpdateDialog.Show(this, result));
+        }
+        catch (Exception ex)
+        {
+            _status.Text = "检查更新失败：" + ex.Message;
+        }
     }
 
     private static bool AskYesNo(string text, string caption) =>

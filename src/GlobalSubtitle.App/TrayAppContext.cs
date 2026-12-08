@@ -4,6 +4,7 @@ using GlobalSubtitle.Core.Configuration;
 using GlobalSubtitle.Core.Logging;
 using GlobalSubtitle.Core.Models;
 using GlobalSubtitle.Core.Translation;
+using GlobalSubtitle.Core.Update;
 
 namespace GlobalSubtitle.App;
 
@@ -68,6 +69,16 @@ public sealed class TrayAppContext : IDisposable
             _ = AutoStartAsync();
         };
         autoStart.Start();
+
+        // 启动 8 秒后静默检查一次更新（GitHub 不可达时只写日志，不打扰用户）
+        var autoUpdate = new System.Windows.Forms.Timer { Interval = 8000 };
+        autoUpdate.Tick += (_, _) =>
+        {
+            autoUpdate.Stop();
+            autoUpdate.Dispose();
+            _ = CheckForUpdatesAsync(manual: false);
+        };
+        autoUpdate.Start();
     }
 
     /// <summary>
@@ -217,9 +228,53 @@ public sealed class TrayAppContext : IDisposable
         settings.Click += (_, _) => ShowSettings();
         menu.Items.Add(settings);
 
+        var version = new ToolStripMenuItem($"版本 v{UpdateService.FormatVersion(UpdateService.CurrentVersion())}")
+        {
+            Enabled = false
+        };
+        menu.Items.Add(version);
+
+        var update = new ToolStripMenuItem("检查更新...");
+        update.Click += async (_, _) => await CheckForUpdatesAsync(manual: true);
+        menu.Items.Add(update);
+
         var exit = new ToolStripMenuItem("退出");
         exit.Click += (_, _) => ExitApplication();
         menu.Items.Add(exit);
+    }
+
+    /// <summary>检查 GitHub Releases：手动检查给提示，自动检查静默记录日志；跳过版本不重复打扰。</summary>
+    private async Task CheckForUpdatesAsync(bool manual)
+    {
+        try
+        {
+            if (manual)
+                NotifyUser("正在检查更新…");
+            var result = await UpdateService.CheckAsync().ConfigureAwait(false);
+            if (result.Error is not null)
+            {
+                if (manual)
+                    NotifyUser("检查更新失败：" + result.Error);
+                AppLog.Warn("[Update] " + result.Error);
+                return;
+            }
+            if (!result.HasUpdate)
+            {
+                if (manual)
+                    NotifyUser($"当前已是最新版本 v{UpdateService.FormatVersion(result.CurrentVersion)}");
+                return;
+            }
+            if (UpdateDialog.IsVersionSkipped(result.LatestVersion))
+                return;
+            AppLog.Info($"[Update] 发现新版本 v{UpdateService.FormatVersion(result.LatestVersion)}");
+            _uiContextPost(() => UpdateDialog.Show(null, result));
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("[Update] 检查失败：" + ex.Message);
+            if (manual)
+                NotifyUser("检查更新失败：" + ex.Message);
+        }
     }
 
     /// <summary>统一反馈通道：字幕运行时显示在字幕条角标；停止时字幕条是隐藏的，改用托盘气泡。</summary>

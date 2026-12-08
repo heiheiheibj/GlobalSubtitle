@@ -9,6 +9,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- 更新弹窗属于 UI，由 App/Setup 以源码链接方式各自编译，不放进 Core -->
+    <Compile Remove="Update\UpdateDialog.cs" />
     <PackageReference Include="NAudio" Version="2.2.1" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
     <PackageReference Include="Whisper.net" Version="1.9.1" />

@@ -8,10 +8,17 @@
     <Nullable>enable</Nullable>
     <LangVersion>12</LangVersion>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <Version>1.1.0</Version>
+    <FileVersion>1.1.0.0</FileVersion>
+    <AssemblyVersion>1.1.0.0</AssemblyVersion>
     <ApplicationIcon></ApplicationIcon>
   </PropertyGroup>
 
-  <!-- 故意不引用 Core：助手只需要两个 Ollama 小函数，已在本地实现，
-       避免把 Whisper 原生库带进助手发布目录。.NET 依赖作为独立文件发布在同目录。 -->
+  <!-- 故意不引用 Core：助手只需要 Ollama 两个小函数和更新器，均以源码链接方式编译，
+       避免把 Whisper 原生库带进助手发布目录。 -->
+  <ItemGroup>
+    <Compile Include="..\GlobalSubtitle.Core\Update\UpdateService.cs" Link="Update\UpdateService.cs" />
+    <Compile Include="..\GlobalSubtitle.Core\Update\UpdateDialog.cs" Link="Update\UpdateDialog.cs" />
+  </ItemGroup>
 
 </Project>
