@@ -68,16 +68,18 @@ public sealed class SubtitleOverlayForm : Form, ISubtitleSink
         };
     }
 
-    /// <summary>字幕条右下角状态提示（如语言/显示模式），3 秒后消失。</summary>
-    public void ShowStatusToast(string text)
+    /// <summary>字幕条右下角状态提示，默认 3 秒后消失；可指定时长（如语言切换后显示 5 秒）。</summary>
+    public void ShowStatusToast(string text, int durationMs = 3000)
     {
         if (InvokeRequired)
         {
-            BeginInvoke(() => ShowStatusToast(text));
+            BeginInvoke(() => ShowStatusToast(text, durationMs));
             return;
         }
         _statusToast = text;
         _toastTimer?.Stop();
+        if (_toastTimer is not null)
+            _toastTimer.Interval = Math.Max(500, durationMs);
         _toastTimer?.Start();
         Invalidate();
         ReassertTopmost();

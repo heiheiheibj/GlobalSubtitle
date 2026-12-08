@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/GlobalSubtitle.App/GlobalSubtitle.App.csproj" />
     <Project Path="src/GlobalSubtitle.Core/GlobalSubtitle.Core.csproj" />
+    <Project Path="src/GlobalSubtitle.Installer/GlobalSubtitle.Installer.csproj" />
     <Project Path="src/GlobalSubtitle.Setup/GlobalSubtitle.Setup.csproj" />
   </Folder>
   <Folder Name="/tests/">

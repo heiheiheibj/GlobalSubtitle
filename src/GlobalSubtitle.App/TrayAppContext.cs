@@ -344,7 +344,8 @@ public sealed class TrayAppContext : IDisposable
         _uiContextPost(() =>
         {
             RebuildMenuItems(_notifyIcon.ContextMenuStrip);
-            _overlay.ShowStatusToast($"语言：{GlobalSubtitleOptions.GetLanguageDisplayName(code)}");
+            // 重载后到字幕真正出现仍有几秒空窗，语言角标保留 5 秒
+            _overlay.ShowStatusToast($"语言：{GlobalSubtitleOptions.GetLanguageDisplayName(code)}", 5000);
         });
     }
 

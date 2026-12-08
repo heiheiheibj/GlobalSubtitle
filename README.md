@@ -2,6 +2,22 @@
 
 捕获 Windows 默认播放设备的系统混音（WASAPI Endpoint Loopback），Whisper 本地识别，Ollama 本地翻译，独立置顶字幕条实时显示中文字幕。**独立项目，不依赖也不修改 `d:/iptv`。**
 
+## 安装包（给小白用户）
+
+运行 `powershell -File scripts/build-installer.ps1` 生成完整安装包：`publish/GlobalSubtitle-安装包/`（约 924 MB，含两个 Whisper 模型）。目录结构：
+
+```
+GlobalSubtitle-安装包/
+├─ GlobalSubtitle.Installer.exe   ← 安装向导（自包含单文件，本身是安装包）
+└─ payload/                       ← 主程序 + 助手 + 全部依赖 + 模型
+```
+
+用户双击 `GlobalSubtitle.Installer.exe`：选择安装目录 → 可选创建桌面/开始菜单快捷方式 → 安装（复制文件、显示进度）→ 完成后自动启动环境助手，助手配置好 Ollama 后再拉起字幕程序。批量部署可用静默参数：
+
+```
+GlobalSubtitle.Installer.exe --dir "D:\GlobalSubtitle" --no-shortcut --no-launch
+```
+
 ## 一键环境助手（推荐小白用户）
 
 日常使用统一双击 `GlobalSubtitle.Setup.exe`（与 `GlobalSubtitle.App.exe` 放同一目录），它检测完环境后会自动拉起字幕主程序。
