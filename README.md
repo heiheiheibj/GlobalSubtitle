@@ -2,6 +2,17 @@
 
 捕获 Windows 默认播放设备的系统混音（WASAPI Endpoint Loopback），Whisper 本地识别，Ollama 本地翻译，独立置顶字幕条实时显示中文字幕。**独立项目，不依赖也不修改 `d:/iptv`。**
 
+## 一键环境助手（推荐小白用户）
+
+双击 `GlobalSubtitle.Setup.exe`，它会自动完成全部环境准备，无需手动安装 Ollama 或拉模型：
+
+1. 检测显卡：有 NVIDIA(CUDA) / AMD 时提示可直接 GPU 加速；只有 CPU 时先明确告知“会明显变慢”，由用户决定是否继续
+2. 查找 Ollama：PATH、常见安装路径、以及程序目录里的 `ollama-portable/`（便携版）
+3. 没找到就询问是否自动下载安装：从 ModelScope 候选源下载，失败自动回退 GitHub 官方直链（约 1.7 GB）→ 解压到程序目录 → `ollama pull hy-mt3` → 启动服务，**全程有进度显示**
+4. 已完成时直接提示就绪并自动启动字幕主程序
+
+便携版与模型都放在 EXE 同目录 `ollama-portable/`（模型在 `ollama-portable/models`），不写系统盘；主程序启动时也会优先在这个目录找 Ollama。
+
 ## 快速开始
 
 ```
@@ -52,6 +63,7 @@
 ```
 src/GlobalSubtitle.Core   音频采集/重采样/分段/Whisper/翻译/字幕协调（无 UI 依赖）
 src/GlobalSubtitle.App    WinForms 托盘/字幕窗/设置窗/AppCoordinator
+src/GlobalSubtitle.Setup   环境助手 EXE：一键检测 GPU / 下载解压 Ollama / 拉模型 / 启动服务
 tests/GlobalSubtitle.Tests 单元测试（翻译队列/分段/配置/重采样）
 scripts/                  fetch-models.ps1 / build-publish.ps1 / test-all.ps1
 PLAN.md                   设计方案与决策依据

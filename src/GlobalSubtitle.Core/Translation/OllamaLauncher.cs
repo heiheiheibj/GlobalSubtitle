@@ -29,7 +29,7 @@ public static class OllamaLauncher
     public static async Task<OllamaCheckResult> CheckAsync(string endpoint, string model, CancellationToken cancellationToken = default)
     {
         if (FindOllamaExe() is null)
-            return new OllamaCheckResult(OllamaCheckStatus.NotInstalled, "未检测到 Ollama（ollama.exe 不在 PATH 或常见安装路径）");
+            return new OllamaCheckResult(OllamaCheckStatus.NotInstalled, "未检测到 Ollama（PATH / 常见路径 / 程序目录均未找到）");
 
         if (!await IsAliveAsync(endpoint, cancellationToken).ConfigureAwait(false))
             return new OllamaCheckResult(OllamaCheckStatus.NotRunning, "Ollama 已安装但服务未运行（11434 端口无响应）");
@@ -39,9 +39,25 @@ public static class OllamaLauncher
         return new OllamaCheckResult(OllamaCheckStatus.Ready, "Ollama 与翻译模型均就绪");
     }
 
-    /// <summary>查找 ollama.exe：PATH → 常见安装路径。</summary>
+    /// <summary>查找 ollama.exe：PATH → 常见安装路径 → 程序目录（含 ollama-portable 便携版）。</summary>
     public static string? FindOllamaExe()
     {
+        // 优先找程序自带的便携版（环境助手下载到 EXE 同目录 ollama-portable/）
+        var portableRoot = Path.Combine(AppContext.BaseDirectory, "ollama-portable");
+        if (Directory.Exists(portableRoot))
+        {
+            try
+            {
+                var portableExe = Directory.EnumerateFiles(portableRoot, "ollama.exe", SearchOption.AllDirectories).FirstOrDefault();
+                if (portableExe is not null)
+                    return portableExe;
+            }
+            catch { }
+        }
+        var localExe = Path.Combine(AppContext.BaseDirectory, "ollama.exe");
+        if (File.Exists(localExe))
+            return localExe;
+
         var pathVar = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
         foreach (var dir in pathVar.Split(';', StringSplitOptions.RemoveEmptyEntries))
         {
@@ -174,6 +190,14 @@ public static class OllamaLauncher
                 UseShellExecute = false,
                 CreateNoWindow = true
             };
+            // 便携版：模型放在 ollama-portable/models，避免写入 C:\Users\.ollama
+            if (!string.IsNullOrEmpty(ollamaExe))
+            {
+                var portableRoot = Path.Combine(AppContext.BaseDirectory, "ollama-portable");
+                var full = Path.GetFullPath(ollamaExe);
+                if (full.StartsWith(portableRoot, StringComparison.OrdinalIgnoreCase))
+                    psi.Environment["OLLAMA_MODELS"] = Path.Combine(portableRoot, "models");
+            }
             var process = Process.Start(psi);
             if (process is null)
             {
