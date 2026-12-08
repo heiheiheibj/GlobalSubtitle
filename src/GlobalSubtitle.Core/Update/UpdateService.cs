@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Net.Http.Headers;
+using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -34,11 +35,22 @@ public static class UpdateService
     private static readonly TimeSpan MetaTimeout = TimeSpan.FromSeconds(8);
     private static readonly TimeSpan DownloadTimeout = TimeSpan.FromMinutes(10);
 
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     public static Version CurrentVersion()
     {
-        var v = typeof(UpdateService).Assembly.GetName().Version ?? new Version(1, 0, 0);
-        return new Version(Math.Max(0, v.Major), Math.Max(0, v.Minor), Math.Max(0, v.Build));
+        // 优先取入口/调用程序集：App 与 Setup 各自设置了 <Version>；
+        // Core.dll 只是共享源码的宿主，版本固定 1.0.0，不能作为用户可见版本号。
+        foreach (var asm in new[] { Assembly.GetEntryAssembly(), Assembly.GetCallingAssembly(), typeof(UpdateService).Assembly })
+        {
+            var name = asm?.GetName();
+            if (name?.Name?.StartsWith("GlobalSubtitle", StringComparison.OrdinalIgnoreCase) == true && name.Version is not null)
+                return Normalize(name.Version);
+        }
+        return Normalize(typeof(UpdateService).Assembly.GetName().Version ?? new Version(1, 0, 0));
     }
+
+    private static Version Normalize(Version v) =>
+        new(Math.Max(0, v.Major), Math.Max(0, v.Minor), Math.Max(0, v.Build));
 
     public static string FormatVersion(Version v) =>
         new Version(Math.Max(0, v.Major), Math.Max(0, v.Minor), Math.Max(0, v.Build)).ToString(3);

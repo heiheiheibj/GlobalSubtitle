@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Reflection;
 using GlobalSubtitle.Core.Update;
 
 namespace GlobalSubtitle.Setup;
@@ -18,7 +19,7 @@ public sealed class SetupForm : Form
 
     public SetupForm()
     {
-        Text = $"GlobalSubtitle 环境助手 v{UpdateService.FormatVersion(UpdateService.CurrentVersion())}（一键安装 Ollama 与翻译模型）";
+        Text = $"GlobalSubtitle 环境助手 v{UpdateService.FormatVersion(Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 0, 0))}（一键安装 Ollama 与翻译模型）";
         StartPosition = FormStartPosition.CenterScreen;
         Size = new Size(780, 520);
         MinimumSize = new Size(600, 400);

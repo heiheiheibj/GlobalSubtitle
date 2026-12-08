@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Reflection;
 using GlobalSubtitle.App.UI;
 using GlobalSubtitle.Core.Configuration;
 using GlobalSubtitle.Core.Logging;
@@ -79,6 +80,7 @@ public sealed class TrayAppContext : IDisposable
             _ = CheckForUpdatesAsync(manual: false);
         };
         autoUpdate.Start();
+        AppLog.Info($"[Ver] 托盘菜单版本 v{DisplayVersion()}");
     }
 
     /// <summary>
@@ -228,7 +230,7 @@ public sealed class TrayAppContext : IDisposable
         settings.Click += (_, _) => ShowSettings();
         menu.Items.Add(settings);
 
-        var version = new ToolStripMenuItem($"版本 v{UpdateService.FormatVersion(UpdateService.CurrentVersion())}")
+        var version = new ToolStripMenuItem($"版本 v{DisplayVersion()}")
         {
             Enabled = false
         };
@@ -241,6 +243,12 @@ public sealed class TrayAppContext : IDisposable
         var exit = new ToolStripMenuItem("退出");
         exit.Click += (_, _) => ExitApplication();
         menu.Items.Add(exit);
+    }
+
+    private static string DisplayVersion()
+    {
+        var v = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 0, 0);
+        return UpdateService.FormatVersion(v);
     }
 
     /// <summary>检查 GitHub Releases：手动检查给提示，自动检查静默记录日志；跳过版本不重复打扰。</summary>
