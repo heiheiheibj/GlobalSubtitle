@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using GlobalSubtitle.Core.Translation;
 
 namespace GlobalSubtitle.Setup;
 

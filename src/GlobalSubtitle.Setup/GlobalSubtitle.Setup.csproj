@@ -9,15 +9,9 @@
     <LangVersion>12</LangVersion>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <ApplicationIcon></ApplicationIcon>
-    <!-- 发布为自包含单文件：用户只需一个 EXE，不依赖同目录的 runtimeconfig/deps/dll -->
-    <SelfContained>true</SelfContained>
-    <PublishSingleFile>true</PublishSingleFile>
-    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
-    <DebugType>none</DebugType>
   </PropertyGroup>
 
-  <ItemGroup>
-    <ProjectReference Include="..\GlobalSubtitle.Core\GlobalSubtitle.Core.csproj" />
-  </ItemGroup>
+  <!-- 故意不引用 Core：助手只需要两个 Ollama 小函数，已在本地实现，
+       避免把 Whisper 原生库带进助手发布目录。.NET 依赖作为独立文件发布在同目录。 -->
 
 </Project>

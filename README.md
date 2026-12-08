@@ -6,10 +6,10 @@
 
 日常使用统一双击 `GlobalSubtitle.Setup.exe`（与 `GlobalSubtitle.App.exe` 放同一目录），它检测完环境后会自动拉起字幕主程序。
 
-发布用的助手是**自包含单文件**：取 `publish/setup/GlobalSubtitle.Setup.exe`（约 228 MB，含 .NET 运行时），**只拷这一个 EXE 即可**，不需要旁边的 json/dll。注意不要用 `bin/Debug` 里那个 149 KB 的调试版——它是框架依赖的，单独拷出来会双击无反应。重新生成单文件版：
+发布用的助手是**框架依赖版**：`publish/setup/` 目录总共约 **0.2 MB**，其中 `GlobalSubtitle.Setup.exe` 只有 152 KB，.NET 依赖以独立文件形式放在同目录（`Setup.dll` / `.deps.json` / `.runtimeconfig.json`）。**必须把这个目录里的文件一起拷到 `GlobalSubtitle.App.exe` 所在目录**，不要只拷 EXE（只拷 EXE 会双击无反应）。助手故意不引用 Core，不会把 Whisper 原生库带进来。重新生成：
 
 ```
-dotnet publish src/GlobalSubtitle.Setup/GlobalSubtitle.Setup.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish/setup
+dotnet publish src/GlobalSubtitle.Setup/GlobalSubtitle.Setup.csproj -c Release -r win-x64 --self-contained false -o publish/setup
 ```
 
 主程序本身只做一次轻量兜底检查，发现环境未就绪会自动转给助手并退出，不再弹窗问用户怎么装。助手会自动完成全部环境准备，无需手动安装 Ollama 或拉模型：

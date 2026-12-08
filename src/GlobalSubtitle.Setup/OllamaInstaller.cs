@@ -1,8 +1,8 @@
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Net.Http;
+using System.Text.Json;
 using System.Text.RegularExpressions;
-using GlobalSubtitle.Core.Translation;
 
 namespace GlobalSubtitle.Setup;
 
@@ -32,13 +32,31 @@ public sealed class OllamaInstaller
 
     public string ZipPath => Path.Combine(_root, "ollama-windows-amd64.zip");
 
-    /// <summary>查找已有 Ollama：主程序搜索逻辑（PATH/常见路径） + EXE 同目录便携版。</summary>
+    /// <summary>查找已有 Ollama：便携版 → PATH → 常见安装路径（与主程序同口径）。</summary>
     public string? FindExisting()
     {
-        var found = OllamaLauncher.FindOllamaExe();
-        if (found is not null)
-            return found;
-        return FindPortableExe();
+        var portable = FindPortableExe();
+        if (portable is not null)
+            return portable;
+
+        var pathVar = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
+        foreach (var dir in pathVar.Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            try
+            {
+                var candidate = Path.Combine(dir.Trim(), "ollama.exe");
+                if (File.Exists(candidate))
+                    return candidate;
+            }
+            catch { }
+        }
+        var common = new[]
+        {
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Ollama", "ollama.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Ollama", "ollama.exe"),
+            @"C:\Ollama\ollama.exe"
+        };
+        return common.FirstOrDefault(File.Exists);
     }
 
     private string? FindPortableExe()
@@ -208,6 +226,29 @@ public sealed class OllamaInstaller
         throw new InvalidOperationException("Ollama 服务启动超时（30秒），请手动运行 ollama serve 检查错误");
     }
 
-    public static async Task<bool> HasModelAsync(CancellationToken token = default) =>
-        await OllamaLauncher.IsModelAvailableAsync(Endpoint, DefaultModel, token).ConfigureAwait(false);
+    /// <summary>GET /api/tags 检查模型（tag 宽容：hy-mt3 匹配 hy-mt3:latest）。</summary>
+    public static async Task<bool> HasModelAsync(CancellationToken token = default)
+    {
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+            var json = await http.GetStringAsync(Endpoint + "/api/tags", token).ConfigureAwait(false);
+            using var doc = JsonDocument.Parse(json);
+            if (!doc.RootElement.TryGetProperty("models", out var models))
+                return false;
+            foreach (var m in models.EnumerateArray())
+            {
+                var name = m.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String
+                    ? n.GetString()?.ToLowerInvariant()
+                    : null;
+                if (name == DefaultModel || name?.StartsWith(DefaultModel + ":", StringComparison.Ordinal) == true)
+                    return true;
+            }
+            return false;
+        }
+        catch
+        {
+            return false;
+        }
+    }
 }
