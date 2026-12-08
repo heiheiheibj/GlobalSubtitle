@@ -43,6 +43,7 @@ public sealed class SubtitleOverlayForm : Form, ISubtitleSink
     private long _currentSeq;
     private string? _statusToast;
     private System.Windows.Forms.Timer? _toastTimer;
+    private DateTime _lastContentAt = DateTime.Now; // 最后一次有可显示字幕内容的时间（用于"暂无可译内容"提示）
 
     public SubtitleOverlayForm()
     {
@@ -58,7 +59,13 @@ public sealed class SubtitleOverlayForm : Form, ISubtitleSink
         _topmostTimer = new System.Windows.Forms.Timer { Interval = 2000 };
         _topmostTimer.Tick += (_, _) => ReassertTopmost();
         _cleanupTimer = new System.Windows.Forms.Timer { Interval = 500 };
-        _cleanupTimer.Tick += (_, _) => ExpireSubtitles();
+        _cleanupTimer.Tick += (_, _) =>
+        {
+            ExpireSubtitles();
+            // 每 0.5 秒重绘一次：字幕清空满 3 秒后能及时显示"暂无可译内容，等待中"
+            if (Visible)
+                Invalidate();
+        };
         _toastTimer = new System.Windows.Forms.Timer { Interval = 3000 };
         _toastTimer.Tick += (_, _) =>
         {
@@ -189,6 +196,8 @@ public sealed class SubtitleOverlayForm : Form, ISubtitleSink
             }
             _subtitleShownAt[item.Sequence] = DateTime.Now;
             _currentSeq = item.Sequence;
+            if (!string.IsNullOrEmpty(item.Text) || !string.IsNullOrEmpty(item.SourceText))
+                _lastContentAt = DateTime.Now;
         }
 
         Invalidate();
@@ -219,6 +228,8 @@ public sealed class SubtitleOverlayForm : Form, ISubtitleSink
             BeginInvoke(() => SetPaused(paused));
             return;
         }
+        if (!paused)
+            _lastContentAt = DateTime.Now; // 刚开始/重新显示时给 3 秒缓冲，不立刻报"等待中"
         Visible = !paused;
     }
 
@@ -323,6 +334,19 @@ public sealed class SubtitleOverlayForm : Form, ISubtitleSink
                 TextRenderer.DrawText(g, latest.Text, font, ClientRectangle, textColor,
                     flags | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
             }
+        }
+
+        // 左下角等待提示：超过 3 秒没有可译内容时显示，避免空框被误认为死机
+        bool hasContent = latest is not null &&
+                          (!string.IsNullOrEmpty(latest.Text) || !string.IsNullOrEmpty(latest.SourceText));
+        if (!hasContent && (DateTime.Now - _lastContentAt).TotalSeconds > 3)
+        {
+            using var waitFont = new Font(_style.FontFamily, Math.Max(12, _style.FontSize - 9), FontStyle.Regular, GraphicsUnit.Pixel);
+            const string waiting = "暂无可译内容，等待中…";
+            TextRenderer.DrawText(g, waiting, waitFont,
+                new Rectangle(14, 2, ClientRectangle.Width - 28, ClientRectangle.Height - 4),
+                Color.FromArgb(170, 185, 195),
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
         }
 
         // 状态角标：独立于字幕内容绘制（无字幕时也能显示，如切语言后字幕已清空）
