@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/GlobalSubtitle.App/GlobalSubtitle.App.csproj" />
+    <Project Path="src/GlobalSubtitle.Core/GlobalSubtitle.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/GlobalSubtitle.Tests/GlobalSubtitle.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,58 @@
+# GlobalSubtitle — Windows 实时系统混音字幕
+
+捕获 Windows 默认播放设备的系统混音（WASAPI Endpoint Loopback），Whisper 本地识别，Ollama 本地翻译，独立置顶字幕条实时显示中文字幕。**独立项目，不依赖也不修改 `d:/iptv`。**
+
+## 快速开始
+
+```
+1. dotnet build GlobalSubtitle.slnx（或 powershell -File scripts/test-all.ps1）
+2. 确保模型就位（见下），本地 Ollama 可用（未运行会自动拉起）
+3. 运行 src/GlobalSubtitle.App/bin/Debug/net8.0-windows/GlobalSubtitle.App.exe
+4. 托盘图标右键 →「开始字幕」
+```
+
+## 模型
+
+| 文件 | 来源 | 大小 |
+| --- | --- | --- |
+| `ggml-small.bin`（默认） | `d:/iptv/Models` 只读复制 | 465 MB |
+| `ggml-small-cantonese.bin`（粤语可选） | `d:/iptv/Models` 只读复制 | 181 MB |
+| `ggml-base.bin` | `powershell -File scripts/fetch-models.ps1`（走代理 127.0.0.1:7890） | 142 MB |
+
+放到 `src/GlobalSubtitle.App/bin/Debug/net8.0-windows/Models/`。**禁止使用 `.en` 英语专用模型**（随包模型均为多语言权重）。
+
+## 关键设计（详见 PLAN.md）
+
+- **延迟优先**：滚动窗口 Partial（同句新草稿覆盖旧草稿，允许文字跳动/重复），Final 后固定
+- **强制语言**：托盘手动指定识别语言，不做自动检测；选中文→直接显示，选外语→全部翻译
+- **翻译双 Worker**：Partial 极简 prompt（最新覆盖）/ Final 完整 prompt（有界 FIFO 保序）；Final 落地即作废同句在途 Partial，迟到译文不会回退字幕
+- **GenerationId + Sequence 贯穿**：停止/重启/设备/语言/模型变化递增 GenerationId，旧任务物理清空
+- **采集回调轻量**：只做 PCM 复制 + 格式转换入有界缓冲；静默失效 = N 秒无数据 + 设备枚举变化 → 重建采集
+- **字幕窗口**：双缓冲自绘抗闪烁、`WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW` 不抢焦点、默认点击穿透、托盘「编辑模式」拖动、「强制置顶」2 秒 Timer `SetWindowPos(HWND_TOPMOST)` 兜底（独占全屏不保证）
+
+## 已知限制
+
+- 无 Vulkan GPU 时 CPU 模式约 9 倍慢（11 秒音频约 100 秒），仅保证功能可用，不保证实时性
+- 独占全屏（DirectX 硬件翻转）无法覆盖
+- 按 60 分钟长跑、多显示器独立位置等稳定性项在 v2
+
+## 热键
+
+| 热键 | 功能 |
+| --- | --- |
+| 三连左 Ctrl | 开始 / 停止字幕 |
+| Ctrl+Alt+Shift+M | 解锁拖动字幕条 / 锁定（拖动中字幕内容暂停刷新） |
+| Ctrl+Alt+Shift+L | 循环切换识别语言（zh → en → ja → ko → yue） |
+| Ctrl+Alt+Shift+D | 循环切换显示模式（只译文 / 双语 / 只原文） |
+
+所有操作反馈显示在字幕条右下角（金色角标，停 3 秒消失）；等待类提示（如切换语言重载模型）常驻至完成，避免空框被误认为死机。
+
+## 目录
+
+```
+src/GlobalSubtitle.Core   音频采集/重采样/分段/Whisper/翻译/字幕协调（无 UI 依赖）
+src/GlobalSubtitle.App    WinForms 托盘/字幕窗/设置窗/AppCoordinator
+tests/GlobalSubtitle.Tests 单元测试（翻译队列/分段/配置/重采样）
+scripts/                  fetch-models.ps1 / build-publish.ps1 / test-all.ps1
+PLAN.md                   设计方案与决策依据
+```
