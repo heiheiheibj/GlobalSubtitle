@@ -145,12 +145,24 @@ public sealed class SetupForm : Form
         Log(message);
         _bar.Style = ProgressBarStyle.Continuous;
         _bar.Value = 100;
-        var appExe = Path.Combine(AppContext.BaseDirectory, "GlobalSubtitle.App.exe");
-        if (File.Exists(appExe))
+        // 单文件发布时 AppContext.BaseDirectory 未必等于 EXE 所在目录，两个都试
+        var exeDir = Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory;
+        var candidates = new[]
+        {
+            Path.Combine(exeDir, "GlobalSubtitle.App.exe"),
+            Path.Combine(AppContext.BaseDirectory, "GlobalSubtitle.App.exe")
+        };
+        var appExe = candidates.FirstOrDefault(File.Exists);
+        if (appExe is not null)
         {
             try
             {
-                System.Diagnostics.Process.Start(new ProcessStartInfo { FileName = appExe, UseShellExecute = true });
+                System.Diagnostics.Process.Start(new ProcessStartInfo
+                {
+                    FileName = appExe,
+                    WorkingDirectory = Path.GetDirectoryName(appExe)!,
+                    UseShellExecute = true
+                });
                 Log("已自动启动字幕程序：" + appExe);
             }
             catch (Exception ex)
@@ -158,6 +170,18 @@ public sealed class SetupForm : Form
                 Log("自动启动字幕程序失败：" + ex.Message);
             }
         }
+        else
+        {
+            Log("未在同目录找到 GlobalSubtitle.App.exe，请把两个 EXE 放在同一文件夹");
+        }
+
+        // 交给主程序：短暂显示完成状态后助手自动退出
+        BeginInvoke(() =>
+        {
+            var timer = new System.Windows.Forms.Timer { Interval = 900 };
+            timer.Tick += (_, _) => { timer.Stop(); timer.Dispose(); Close(); };
+            timer.Start();
+        });
         await Task.CompletedTask;
     }
 
