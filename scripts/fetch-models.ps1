@@ -12,8 +12,13 @@ if (-not $TargetDir) {
 }
 New-Item -ItemType Directory -Force -Path $TargetDir | Out-Null
 
-# Whisper ggml 多语言模型（HuggingFace 官方镜像）
+# Whisper ggml 多语言模型（HuggingFace 官方镜像）：small 为默认模型，base 为低配备选
 $models = @(
+    @{
+        Name = "ggml-small.bin"
+        Url  = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin"
+        SizeMB = 465
+    },
     @{
         Name = "ggml-base.bin"
         Url  = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin"

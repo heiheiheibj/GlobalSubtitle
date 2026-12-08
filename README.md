@@ -16,7 +16,7 @@ powershell -File scripts/publish-patch.ps1
 
 ## 安装包（给小白用户）
 
-运行 `powershell -File scripts/build-installer.ps1` 生成完整安装包：`publish/GlobalSubtitle-安装包/`（约 924 MB，含两个 Whisper 模型）。目录结构：
+运行 `powershell -File scripts/build-installer.ps1` 生成完整安装包：`publish/GlobalSubtitle-安装包/`（约 924 MB，含两个 Whisper 模型；**该包用于网盘分发，不放 GitHub Release**）。目录结构：
 
 ```
 GlobalSubtitle-安装包/
@@ -58,15 +58,25 @@ dotnet publish src/GlobalSubtitle.Setup/GlobalSubtitle.Setup.csproj -c Release -
 4. 托盘图标右键 →「开始字幕」
 ```
 
-## 模型
+## 模型下载（GitHub 上不存放模型文件）
 
-| 文件 | 来源 | 大小 |
+GitHub 仓库和 Release 里**只有代码与轻量补丁包（不含模型）**，请按下面方式获取模型，放到 `GlobalSubtitle.App.exe` 同目录的 `Models\` 文件夹（源码开发时为 `src/GlobalSubtitle.App/bin/Debug/net8.0-windows/Models/`）：
+
+| 文件 | 获取方式 | 大小 |
 | --- | --- | --- |
-| `ggml-small.bin`（默认） | `d:/iptv/Models` 只读复制 | 465 MB |
-| `ggml-small-cantonese.bin`（粤语可选） | `d:/iptv/Models` 只读复制 | 181 MB |
-| `ggml-base.bin` | `powershell -File scripts/fetch-models.ps1`（走代理 127.0.0.1:7890） | 142 MB |
+| `ggml-small.bin`（默认，必需） | HuggingFace whisper.cpp 官方仓库：[下载链接](https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin)；或运行 `powershell -File scripts/fetch-models.ps1` 自动下载（国内需代理 127.0.0.1:7890） | 465 MB |
+| `ggml-base.bin`（低配备选） | 同仓库：[下载链接](https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin)；`fetch-models.ps1` 也会下载 | 142 MB |
+| `ggml-small-cantonese.bin`（粤语可选） | 社区微调模型，无稳定官方源；从下方**完整离线安装包（网盘）**里取，或自己准备同类粤语 ggml 模型 | 181 MB |
 
-放到 `src/GlobalSubtitle.App/bin/Debug/net8.0-windows/Models/`。**禁止使用 `.en` 英语专用模型**（随包模型均为多语言权重）。
+**禁止使用 `.en` 英语专用模型**（随包模型均为多语言权重）。只有中文/英文需求时，下载 `ggml-small.bin` 一个文件即可；粤语识别才需要粤语模型，不装不影响其它语言。
+
+## 完整离线安装包（含模型）
+
+GitHub 不托管 646 MB 的模型文件。完整安装包（安装向导 + 主程序 + 助手 + 全部依赖 + 两个模型，约 924 MB）放在网盘：
+
+> **网盘链接：待补充**（拿到链接后填在这里；如有提取码一并写明）
+
+网盘包与 GitHub 源码/补丁是同一套程序，只是把模型也打进去了，适合完全离线或不想手动下模型的用户。GitHub README 支持放任何公开下载链接，网盘链接照常贴在这里即可。
 
 ## 关键设计（详见 PLAN.md）
 
