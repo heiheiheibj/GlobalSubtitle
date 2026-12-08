@@ -9,6 +9,11 @@
     <LangVersion>12</LangVersion>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <ApplicationIcon></ApplicationIcon>
+    <!-- 发布为自包含单文件：用户只需一个 EXE，不依赖同目录的 runtimeconfig/deps/dll -->
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <DebugType>none</DebugType>
   </PropertyGroup>
 
   <ItemGroup>
