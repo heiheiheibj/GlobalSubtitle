@@ -12,7 +12,7 @@
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <DebugType>none</DebugType>
-    <ApplicationIcon></ApplicationIcon>
+    <ApplicationIcon>..\..\assets\GlobalSubtitle.ico</ApplicationIcon>
   </PropertyGroup>
 
   <!-- 这是安装向导（分发载体），自带运行时；被安装的 App/Setup EXE 仍是小体积+独立依赖文件。 -->

@@ -128,6 +128,10 @@ public sealed class TrayAppContext : IDisposable
             var path = Path.Combine(AppContext.BaseDirectory, "Assets", "tray-icon.ico");
             if (File.Exists(path))
                 return new Icon(path, 32, 32);
+            // 兜底：直接从 EXE 的 PE 图标资源提取（ApplicationIcon 已设为 logo）
+            var embedded = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+            if (embedded is not null)
+                return embedded;
             return SystemIcons.Application;
         }
         catch

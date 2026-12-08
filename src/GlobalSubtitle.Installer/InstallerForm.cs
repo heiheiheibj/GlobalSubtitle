@@ -43,6 +43,7 @@ public sealed class InstallerForm : Form
             return; // 静默模式不建 UI：避免线程池进度回调操作控件导致卡死
 
         Text = "GlobalSubtitle 安装向导";
+        try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
         StartPosition = FormStartPosition.CenterScreen;
         Size = new Size(760, 520);
         MinimumSize = new Size(600, 420);

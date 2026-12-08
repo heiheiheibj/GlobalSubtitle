@@ -13,11 +13,13 @@
     <AssemblyVersion>1.1.2.0</AssemblyVersion>
     <SelfContained Condition="'$(SelfContained)' == ''">false</SelfContained>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationIcon>..\..\assets\GlobalSubtitle.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\GlobalSubtitle.Core\GlobalSubtitle.Core.csproj" />
     <Compile Include="..\GlobalSubtitle.Core\Update\UpdateDialog.cs" Link="Update\UpdateDialog.cs" />
+    <Content Include="..\..\assets\GlobalSubtitle.ico" Link="Assets\tray-icon.ico" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

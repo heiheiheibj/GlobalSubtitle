@@ -20,6 +20,7 @@ public sealed class SetupForm : Form
     public SetupForm()
     {
         Text = $"GlobalSubtitle 环境助手 v{UpdateService.FormatVersion(Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 0, 0))}（一键安装 Ollama 与翻译模型）";
+        try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
         StartPosition = FormStartPosition.CenterScreen;
         Size = new Size(780, 520);
         MinimumSize = new Size(600, 400);
@@ -103,7 +104,15 @@ public sealed class SetupForm : Form
             bool proceed;
             if (_exe is null)
             {
-                proceed = gpu.HasGpu
+                if (_installer.HasBundledPackage)
+                {
+                    // 开箱即用包自带官方 Ollama zip：自动解压安装；仅 CPU 时仍按约定先提醒
+                    proceed = gpu.HasGpu || AskYesNo(
+                        "未检测到可用的 CUDA/AMD 显卡，只能用 CPU 运行，翻译速度可能明显变慢。\n\n是否仍要继续安装？", "仅 CPU 模式提醒");
+                    Log("检测到安装包自带的 Ollama 便携包，自动安装（无需下载）");
+                }
+                else
+                    proceed = gpu.HasGpu
                     ? AskYesNo($"检测到 {gpu.Description}。\n\n本机没有找到 Ollama。\n是否自动下载便携版并配置好一切（约 1.7GB，全程无需动手）？", "环境助手")
                     : AskYesNo($"未检测到可用的 CUDA/AMD 显卡，只能用 CPU 运行，翻译速度可能明显变慢（每句可能慢数秒）。\n\n是否仍要自动下载 Ollama 并继续？", "仅 CPU 模式提醒");
                 if (!proceed)

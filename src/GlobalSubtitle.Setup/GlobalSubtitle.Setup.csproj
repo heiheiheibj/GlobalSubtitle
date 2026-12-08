@@ -11,7 +11,7 @@
     <Version>1.1.2</Version>
     <FileVersion>1.1.2.0</FileVersion>
     <AssemblyVersion>1.1.2.0</AssemblyVersion>
-    <ApplicationIcon></ApplicationIcon>
+    <ApplicationIcon>..\..\assets\GlobalSubtitle.ico</ApplicationIcon>
   </PropertyGroup>
 
   <!-- 故意不引用 Core：助手只需要 Ollama 两个小函数和更新器，均以源码链接方式编译，

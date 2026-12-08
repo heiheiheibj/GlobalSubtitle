@@ -32,6 +32,9 @@ public sealed class OllamaInstaller
 
     public string ZipPath => Path.Combine(_root, "ollama-windows-amd64.zip");
 
+    /// <summary>安装包自带官方绿色版 zip（开箱即用包）：无需询问用户，直接解压安装。</summary>
+    public bool HasBundledPackage => File.Exists(ZipPath);
+
     /// <summary>查找已有 Ollama：便携版 → PATH → 常见安装路径（与主程序同口径）。</summary>
     public string? FindExisting()
     {
@@ -109,8 +112,10 @@ public sealed class OllamaInstaller
             ?? throw new InvalidOperationException("解压后未找到 ollama.exe，请检查下载包是否完整");
         _progress.Report(new InstallProgress(100, $"解压完成：{exe}"));
 
-        await PullModelAsync(exe, token).ConfigureAwait(false);
+        // 先启动服务再判模型：随包模型缓存已存在时完全离线，跳过 ollama pull
         await StartServiceAsync(exe, token).ConfigureAwait(false);
+        if (!await HasModelAsync(token).ConfigureAwait(false))
+            await PullModelAsync(exe, token).ConfigureAwait(false);
     }
 
     private async Task DownloadAsync(string destination, CancellationToken token)
