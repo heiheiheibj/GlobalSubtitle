@@ -120,7 +120,10 @@ public sealed class HotkeyManager : IDisposable
         {
             var window = _config.TripleCtrlWindowMs;
             var span = _tapTimes[2] - _tapTimes[0];
-            if (span <= window + 250) // 每次点击间隔给足补偿，手速慢一点也能触发
+            // 用户按三下的节奏普遍慢于配置值（实测到 906ms），给足宽松上限，
+            // 同时设硬上限避免把零散的三次点击误判成三连（正常三连很少超过 1.6s）。
+            var limit = Math.Max(window + 600, 1600);
+            if (span <= limit)
             {
                 _tapTimes.Clear();
                 AppLog.Info($"[Hotkey] 三连Ctrl 触发（span={span}ms）→ 启停字幕");
@@ -128,7 +131,7 @@ public sealed class HotkeyManager : IDisposable
             }
             else
             {
-                AppLog.Info($"[Hotkey] 三连Ctrl 超时未触发（span={span}ms > {window + 250}ms）");
+                AppLog.Info($"[Hotkey] 三连Ctrl 超时未触发（span={span}ms > {limit}ms）");
                 _tapTimes.Clear();
             }
         }
@@ -136,7 +139,7 @@ public sealed class HotkeyManager : IDisposable
         // 清理过期 tap（窗口外重新计数）
         if (_tapTimes.Count > 0 && _tapTimes.Count < 3)
         {
-            var cutoff = Environment.TickCount64 - _config.TripleCtrlWindowMs - 300;
+            var cutoff = Environment.TickCount64 - 2000;
             _tapTimes.RemoveAll(t => t < cutoff);
         }
     }
