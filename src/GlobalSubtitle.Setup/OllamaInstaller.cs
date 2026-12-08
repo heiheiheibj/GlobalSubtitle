@@ -102,20 +102,27 @@ public sealed class OllamaInstaller
         else
             _progress.Report(new InstallProgress(-1, "已存在下载包，跳过下载"));
 
-        _progress.Report(new InstallProgress(-1, "正在解压 Ollama 便携版…"));
-        await Task.Run(() =>
-        {
-            ZipFile.ExtractToDirectory(zip, _root, overwriteFiles: true);
-        }, token).ConfigureAwait(false);
-
-        var exe = FindPortableExe()
-            ?? throw new InvalidOperationException("解压后未找到 ollama.exe，请检查下载包是否完整");
-        _progress.Report(new InstallProgress(100, $"解压完成：{exe}"));
+        var exe = ExtractBundled();
 
         // 先启动服务再判模型：随包模型缓存已存在时完全离线，跳过 ollama pull
         await StartServiceAsync(exe, token).ConfigureAwait(false);
         if (!await HasModelAsync(token).ConfigureAwait(false))
             await PullModelAsync(exe, token).ConfigureAwait(false);
+    }
+
+    /// <summary>把随包 zip 解压到 ollama-portable/ 并返回 ollama.exe。安装与 --verify-unzip 共用同一段代码。</summary>
+    public string ExtractBundled()
+    {
+        Directory.CreateDirectory(_root);
+        var zip = ZipPath;
+        if (!File.Exists(zip))
+            throw new FileNotFoundException("未找到随包 Ollama 官方 zip", zip);
+        _progress.Report(new InstallProgress(-1, "正在解压 Ollama 便携版…"));
+        ZipFile.ExtractToDirectory(zip, _root, overwriteFiles: true);
+        var exe = FindPortableExe()
+            ?? throw new InvalidOperationException("解压后未找到 ollama.exe，请检查下载包是否完整");
+        _progress.Report(new InstallProgress(100, $"解压完成：{exe}"));
+        return exe;
     }
 
     private async Task DownloadAsync(string destination, CancellationToken token)
