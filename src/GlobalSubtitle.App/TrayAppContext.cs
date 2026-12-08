@@ -58,6 +58,54 @@ public sealed class TrayAppContext : IDisposable
         _hotkeys.MoveSubtitleRequested += OnHotkeyMoveSubtitle;
         _hotkeys.CycleLanguageRequested += OnHotkeyCycleLanguage;
         _hotkeys.CycleDisplayModeRequested += OnHotkeyCycleDisplayMode;
+
+        // 启动后自动进入字幕状态：UI 消息循环起来后触发一次（WinForms Timer 在 Application.Run 后才 Tick）
+        var autoStart = new System.Windows.Forms.Timer { Interval = 150 };
+        autoStart.Tick += (_, _) =>
+        {
+            autoStart.Stop();
+            autoStart.Dispose();
+            _ = AutoStartAsync();
+        };
+        autoStart.Start();
+    }
+
+    /// <summary>
+    /// 程序启动即自动开始字幕：先显示字幕框+"正在准备字幕中…"（3 秒金色角标），
+    /// 再在后台完成环境检查、模型预热和采集启动。失败时 StartCaptureAsync 会兜底隐藏字幕框。
+    /// </summary>
+    private async Task AutoStartAsync()
+    {
+        try
+        {
+            if (_coordinator.IsCapturing)
+                return;
+            _uiContextPost(() =>
+            {
+                _overlay.SetPaused(false);
+                _overlay.ShowStatusToast("正在准备字幕中…");
+            });
+            SetTrayStatus("正在准备字幕中…");
+
+            if (!await EnsureTranslationReadyAsync().ConfigureAwait(false))
+                return; // 环境未就绪：助手接管，主程序退出
+            await _coordinator.StartCaptureAsync().ConfigureAwait(false);
+            _uiContextPost(() =>
+            {
+                RebuildMenuItems(_notifyIcon.ContextMenuStrip);
+                _overlay.ShowStatusToast("字幕已开始（语言：" +
+                    GlobalSubtitleOptions.GetLanguageDisplayName(_options.Speech.Language) + "）");
+            });
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("[Tray] 自动启动字幕失败", ex);
+            _uiContextPost(() =>
+            {
+                _overlay.SetPaused(true);
+                _notifyIcon.ShowBalloonTip(4000, "GlobalSubtitle", $"自动启动失败：{ex.Message}", ToolTipIcon.Warning);
+            });
+        }
     }
 
     private Icon TryLoadIcon()
